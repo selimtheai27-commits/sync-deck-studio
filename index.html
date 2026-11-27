@@ -1,0 +1,647 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="استوديو الاجتماعات" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <script>
+    (function () {
+      var APP_VER = '20261127h';
+      window.STUDIO_APP_VERSION = APP_VER;
+      try {
+        var curUrl = new URL(window.location.href);
+        if (curUrl.searchParams.has('_v')) {
+          curUrl.searchParams.delete('_v');
+          window.history.replaceState({}, '', curUrl.toString());
+        }
+      } catch (_) {}
+      function verifyLatestBuild() {
+        fetch('version.json?_t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || !d.version || d.version === APP_VER) return;
+            try {
+              if (sessionStorage.getItem('studio_ver_reload') === d.version) return;
+              sessionStorage.setItem('studio_ver_reload', d.version);
+            } catch (_) {}
+            var nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set('_v', d.version);
+            window.location.replace(nextUrl.toString());
+          })
+          .catch(function () {});
+      }
+      verifyLatestBuild();
+      window.addEventListener('pageshow', function (ev) { if (ev.persisted) verifyLatestBuild(); });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) verifyLatestBuild(); });
+    })();
+  </script>
+  <title>استوديو العروض والاجتماعات المتزامنة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/theme.css?v=20261127h" />
+</head>
+<body data-view="editor" data-deck-theme="warm-ivory">
+
+  <!-- ==================== الشريط العلوي الهادئ (٣ مرتكزات واضحة فقط بلا أي تشتت) ==================== -->
+  <header id="studio-topbar" class="studio-topbar">
+    <!-- ١. اليمين: اسم الاجتماع الحالي وتبديل الأجندات + حالة الحفظ الهادئة -->
+    <div class="topbar-anchor-right">
+      <button id="btn-open-decks-modal" type="button" class="calm-deck-switcher" title="تبديل الأجندة أو إنشاء اجتماع جديد">
+        <span class="deck-sw-icon">☰</span>
+        <span id="topbar-deck-name" class="deck-sw-title">جارٍ مزامنة الأجندة...</span>
+        <span class="deck-sw-caret">▾</span>
+        <span id="active-deck-pill" hidden>spine-01</span>
+      </button>
+      <span id="save-status" class="calm-save-status">✓ محفوظ</span>
+    </div>
+
+    <!-- ٢. المنتصف: مفتاح الوضع الثنائي الواضح -->
+    <nav class="calm-mode-switcher" aria-label="وضع العمل">
+      <button id="tab-editor" type="button" class="calm-mode-btn active">١. التحضير</button>
+      <button id="tab-presenter" type="button" class="calm-mode-btn">٢. التقديم الحي</button>
+    </nav>
+
+    <!-- ٣. اليسار: قائمة موحدة هادئة + زر الإجراء الرئيسي الوحيد -->
+    <div class="topbar-anchor-left">
+      <button id="top-live-rec-pill" type="button" class="top-live-rec-pill" hidden title="عرض شريط التسجيل الجاري">
+        <span class="rec-live-dot"></span>
+        <span id="top-live-rec-text">٠٠:٠٠</span>
+      </button>
+
+      <div class="quick-menu-wrap">
+        <button id="btn-quick-menu" type="button" class="btn-calm-menu" aria-expanded="false">
+          <span>البث والتسجيل</span>
+          <span class="menu-caret">▾</span>
+        </button>
+
+        <div id="quick-tools-popover" class="quick-tools-popover" hidden>
+          <div class="qtp-section-label">التسجيل الصوتي الذكي</div>
+          <button id="btn-open-rec-setup-top" type="button" class="qtp-item">
+            <span class="qtp-dot rec"></span>
+            <div class="qtp-text">
+              <strong id="top-rec-btn-label">تسجيل الاجتماع وفحص الصوت</strong>
+              <span>مفهرس بالشرائح ومقسم تلقائياً كل ٤٠ دقيقة</span>
+            </div>
+          </button>
+          <button id="btn-open-vault-top" type="button" class="qtp-item">
+            <span class="qtp-icon">◉</span>
+            <div class="qtp-text">
+              <strong>أرشيف التسجيلات المحفوظة <span id="top-recordings-count" class="rec-count-pill">٠</span></strong>
+              <span>الاستماع حسب الشرائح أو تنزيل الملفات</span>
+            </div>
+          </button>
+
+          <div class="qtp-divider"></div>
+          <div class="qtp-section-label">روابط العرض والريموت</div>
+
+          <button id="btn-open-stage-win" type="button" class="qtp-item">
+            <span class="qtp-icon">↗</span>
+            <div class="qtp-text">
+              <strong>فتح نافذة عرض الجمهور</strong>
+              <span>شاشة صافية بدون ملاحظات لمشاركتها في الاجتماع</span>
+            </div>
+          </button>
+          <button id="btn-copy-presenter-url" type="button" class="qtp-item">
+            <span class="qtp-icon">⎘</span>
+            <div class="qtp-text">
+              <strong>نسخ رابط ريموت الآيفون</strong>
+              <span>للتقليب وقراءة ملاحظاتك الخاصة من هاتفك</span>
+            </div>
+          </button>
+          <button id="btn-copy-stage-url" type="button" class="qtp-item">
+            <span class="qtp-icon">⎘</span>
+            <div class="qtp-text">
+              <strong>نسخ رابط شاشة الجمهور</strong>
+              <span>لإرساله أو فتحه على شاشة عرض مستقلة</span>
+            </div>
+          </button>
+
+          <div class="qtp-divider"></div>
+          <button id="btn-open-new-deck" type="button" class="qtp-item">
+            <span class="qtp-icon">+</span>
+            <div class="qtp-text">
+              <strong>إنشاء أجندة اجتماع جديدة</strong>
+              <span>بدء ملف اجتماع منفصل برابط خاص</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-top-primary-cta" type="button" class="btn-calm-primary">ابدأ التقديم ←</button>
+    </div>
+  </header>
+
+  <!-- ==================== ١. مساحة تحضير الاجتماع الهادئة ==================== -->
+  <main id="editor-view" class="editor-layout">
+
+    <!-- شريط تبديل الشريحة المدمج للهواتف فقط (يمنع ازدحام شاشة الآيفون) -->
+    <div id="mobile-editor-tree-bar" class="mobile-editor-tree-bar">
+      <button id="btn-toggle-mobile-tree" type="button" class="btn-mobile-tree-toggle">
+        <span class="mtt-lbl">الشريحة: <strong id="mobile-cur-slide-lbl">الغلاف الافتتاحي</strong></span>
+        <span id="mobile-tree-caret" class="mtt-action">فهرس الشرائح ▾</span>
+      </button>
+    </div>
+
+    <!-- الفهرس الجانبي الهادئ -->
+    <aside class="outline-sidebar">
+      <div class="calm-deck-meta-box">
+        <label class="calm-tiny-label" for="deck-main-title">عنوان الأجندة</label>
+        <input id="deck-main-title" type="text" class="calm-deck-title-inp" placeholder="اكتب عنوان الاجتماع..." />
+
+        <div class="calm-theme-seg-wrap" role="group" aria-label="نمط تصميم العرض">
+          <button id="theme-seg-text" type="button" class="calm-theme-seg-btn active">نصي صافي</button>
+          <button id="theme-seg-visual" type="button" class="calm-theme-seg-btn">بصري بالصور</button>
+        </div>
+        <select id="deck-global-theme" hidden>
+          <option value="classic-text">الثيم النصي الصافي (بدون صور)</option>
+          <option value="visual-studio">الثيم البصري المدمج (بمساحات صور)</option>
+        </select>
+      </div>
+
+      <div id="outline-tree" class="outline-tree"></div>
+
+      <div class="outline-foot">
+        <button id="btn-add-axis" type="button" class="btn-calm-add-axis">+ إضافة محور جديد</button>
+      </div>
+    </aside>
+
+    <!-- ورقة الكتابة الوسطى الصافية -->
+    <section class="inspector-pane">
+      <div id="inspector-mount" class="inspector-scroll"></div>
+    </section>
+
+    <!-- منصة المعاينة الهادئة على اليسار -->
+    <aside class="editor-preview-pane">
+      <div class="preview-pane-head">
+        <span class="preview-pane-title">معاينة ما يراه الجمهور</span>
+        <span id="editor-preview-counter" class="preview-pane-hint">٠١ / ٠٧</span>
+      </div>
+
+      <div id="editor-preview-frame" class="aspect-stage-box">
+        <div id="editor-stage-scaler" class="virtual-stage-scaler">
+          <div id="editor-slide-canvas" class="slide-canvas is-preview"></div>
+        </div>
+      </div>
+
+      <div class="preview-pane-actions">
+        <button id="btn-start-presenting-now" type="button" class="btn-quiet-present">التقديم بدءاً من هذه الشريحة ←</button>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- ==================== ٢. لوحة التقديم والملاحظات للملقي (مضبوطة ١٠٠٪ للآيفون والحاسوب) ==================== -->
+  <main id="presenter-view" class="presenter-layout" hidden>
+
+    <!-- شريط مسجل الاجتماع الذكي المدمج والمفهرس تلقائياً بالشرائح -->
+    <div id="presenter-rec-bar" class="presenter-rec-bar">
+      <!-- الحالة قبل بدء التسجيل -->
+      <div id="rec-bar-idle" class="rec-bar-row">
+        <div class="rec-idle-actions">
+          <button id="btn-rec-open-start" type="button" class="btn-rec-start">
+            <span class="rec-dot-static"></span>
+            <span>إعداد وبدء التسجيل</span>
+          </button>
+          <button id="btn-rec-quick-mic" type="button" class="btn-rec-ctrl" hidden title="بدء فوري بالميكروفون المجرب">
+            <span>بدء سريع بالمايك</span>
+          </button>
+        </div>
+
+        <span id="rec-idle-readiness" class="rec-idle-hint">اضغط «إعداد وبدء التسجيل» لاختبار الميكروفون وضبط الصوت قبل البدء</span>
+
+        <button id="btn-open-vault-bar" type="button" class="btn-rec-vault">
+          <span>الأرشيف</span>
+          <span id="bar-recordings-count" class="rec-count-pill dark">٠</span>
+        </button>
+      </div>
+
+      <!-- الحالة أثناء التسجيل الحي (محلياً أو عبر الحاسوب) -->
+      <div id="rec-bar-active" class="rec-bar-row is-recording" hidden>
+        <div class="rec-live-status">
+          <span id="rec-live-dot" class="rec-live-dot"></span>
+          <span id="rec-live-timer" class="rec-live-timer">٠٠:٠٠</span>
+          <span id="rec-live-label" class="rec-live-label">يسجّل الآن</span>
+          <div id="rec-level-bars" class="rec-level-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <div id="rec-quick-note-wrap" class="rec-quick-note-wrap" hidden>
+          <input id="inp-rec-quick-note" type="text" class="rec-quick-note-inp" placeholder="عنوان سريع لهذه العلامة (اختياري)..." />
+          <button id="btn-save-rec-quick-note" type="button" class="btn-rec-mini-ok">حفظ</button>
+        </div>
+
+        <div class="rec-live-controls">
+          <button id="btn-rec-star" type="button" class="btn-rec-star">★ لحظة مهمة</button>
+          <button id="btn-rec-pause" type="button" class="btn-rec-ctrl">❚❚ مؤقت</button>
+          <button id="btn-rec-stop" type="button" class="btn-rec-stop">■ إنهاء وحفظ</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="presenter-grid">
+      <!-- النافذة الثابتة الصغيرة لمعاينة ما يراه الجمهور -->
+      <aside class="presenter-preview-col">
+        <div class="p-preview-bar">
+          <span class="p-live-badge"><span id="p-sync-dot" class="live-dot"></span> المعروض للجمهور</span>
+          <span id="p-slide-counter" class="p-counter">٠١ / ٠٦</span>
+        </div>
+
+        <div id="presenter-preview-frame" class="aspect-stage-box dark-frame">
+          <div id="presenter-stage-scaler" class="virtual-stage-scaler">
+            <div id="presenter-slide-canvas" class="slide-canvas is-preview"></div>
+          </div>
+        </div>
+
+        <div class="p-Quick-row">
+          <div class="p-next-hint">
+            <span class="muted-lbl">القادم:</span>
+            <strong id="p-next-title">—</strong>
+          </div>
+          <button id="btn-p-open-stage" type="button" class="btn-outline-light">عرض الجمهور ↗</button>
+        </div>
+
+        <div id="p-slides-Jump" class="p-slides-jump"></div>
+      </aside>
+
+      <!-- الملاحظات السرية للملقي -->
+      <section class="presenter-notes-col">
+        <div class="p-notes-header">
+          <div class="p-notes-title-wrap">
+            <span class="private-pill">خاصة بك — لا تظهر للجمهور</span>
+            <h2 id="p-current-title" class="p-notes-slide-title">—</h2>
+          </div>
+          <div class="p-tools-inline">
+            <span id="p-timer" class="p-timer">٠٠:٠٠</span>
+            <button id="btn-notes-dec" type="button" class="btn-font-sz" aria-label="تصغير الخط">أ-</button>
+            <button id="btn-notes-inc" type="button" class="btn-font-sz" aria-label="تكبير الخط">أ+</button>
+            <button id="btn-back-to-edit" type="button" class="btn-font-sz">تعديل</button>
+          </div>
+        </div>
+
+        <div id="p-step-banner" class="p-step-banner"></div>
+
+        <div id="p-notes-scroll" class="p-notes-scroll"></div>
+      </section>
+    </div>
+
+    <!-- شريط التحكم السفلي المثبت دائماً فوق حافة الآيفون السفلية -->
+    <footer class="presenter-bottom-bar">
+      <button id="btn-p-prev" type="button" class="p-nav-btn p-nav-prev">
+        <span>→ السابق</span>
+      </button>
+
+      <button id="btn-p-open-drawer" type="button" class="p-nav-btn p-nav-list">
+        <span id="p-drawer-btn-label">الشرائح</span>
+      </button>
+
+      <button id="btn-p-quick-star" type="button" class="p-nav-btn p-nav-star" hidden title="وضع علامة لحظة مهمة في التسجيل">
+        <span>★ مهمة</span>
+      </button>
+
+      <button id="btn-p-next" type="button" class="p-nav-btn p-nav-next">
+        <span id="p-next-btn-label">التالي ←</span>
+      </button>
+    </footer>
+
+    <!-- درج اختيار الشرائح السريع على الآيفون والهواتف -->
+    <div id="mobile-slides-drawer" class="mobile-drawer" hidden>
+      <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop"></div>
+      <div class="mobile-drawer-sheet">
+        <div class="mobile-drawer-head">
+          <strong>الانتقال السريع للشريحة</strong>
+          <button id="btn-close-mobile-drawer" type="button" class="btn-font-sz">إغلاق</button>
+        </div>
+        <div id="mobile-drawer-items" class="mobile-drawer-items"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ==================== ٣. شاشة عرض الجمهور النظيفة ==================== -->
+  <main id="stage-view" class="stage-clean-shell" hidden>
+    <div id="public-stage-frame" class="public-stage-frame">
+      <div id="public-stage-scaler" class="virtual-stage-scaler">
+        <div id="public-slide-canvas" class="slide-canvas"></div>
+      </div>
+    </div>
+
+    <div class="stage-floating-tools">
+      <span id="stage-conn-label" class="stage-conn-pill">متصل لحظياً</span>
+      <button id="btn-stage-prev-vis" type="button" class="stage-tool-btn">→ السابق</button>
+      <button id="btn-stage-next-vis" type="button" class="stage-tool-btn">التالي ←</button>
+      <button id="btn-stage-fs" type="button" class="stage-tool-btn">ملء الشاشة</button>
+      <button id="btn-stage-presenter" type="button" class="stage-tool-btn">لوحة الملقي</button>
+      <button id="btn-stage-exit" type="button" class="stage-tool-btn">إعداد الاجتماع</button>
+    </div>
+
+    <button id="stage-tap-prev" type="button" class="stage-tap-zone tap-right" aria-label="السابق"></button>
+    <button id="stage-tap-next" type="button" class="stage-tap-zone tap-left" aria-label="التالي"></button>
+  </main>
+
+  <!-- نافذة استعراض كل الأجندات وإنشاء أجندة اجتماع جديدة -->
+  <div id="decks-manager-modal" class="img-picker-modal" hidden>
+    <div id="decks-modal-backdrop" class="img-picker-backdrop"></div>
+    <div class="img-picker-dialog decks-dialog">
+      <div class="img-picker-head">
+        <div>
+          <strong>مكتبة الأجندات والاجتماعات</strong>
+          <span class="img-picker-sub">تصفح جميع الأجندات المحفوظة على الموقع، أو أنشئ أجندة اجتماع جديدة بضغطة واحدة</span>
+        </div>
+        <button id="btn-close-decks-modal" type="button" class="icon-act-btn">إغلاق ✕</button>
+      </div>
+
+      <div class="decks-modal-body">
+        <div id="new-deck-card" class="new-deck-box">
+          <div class="new-deck-head">إنشاء أجندة اجتماع جديدة</div>
+          <div class="new-deck-grid">
+            <div class="ed-field" style="margin:0;">
+              <label class="ed-label" for="inp-new-deck-title">عنوان الأجندة الجديدة</label>
+              <input id="inp-new-deck-title" type="text" class="ed-input" placeholder="مثال: اجتماع متابعة المسارات..." />
+            </div>
+            <div class="ed-field" style="margin:0;">
+              <label class="ed-label" for="sel-new-deck-theme">ستايل العرض</label>
+              <select id="sel-new-deck-theme" class="ed-select">
+                <option value="classic-text">الثيم النصي الصافي (بدون صور)</option>
+                <option value="visual-studio">الثيم البصري المدمج (بمساحات صور)</option>
+              </select>
+            </div>
+            <div class="ed-field" style="margin:0;">
+              <label class="ed-label" for="inp-new-deck-code">رمز الرابط (اختياري)</label>
+              <input id="inp-new-deck-code" type="text" class="ed-input" placeholder="يُولَّد تلقائياً إن تُرك فارغاً" />
+            </div>
+          </div>
+          <div class="new-deck-foot">
+            <button id="btn-create-new-deck" type="button" class="btn-create-deck-go">+ إنشاء وفتح الأجندة الآن</button>
+          </div>
+        </div>
+
+        <div class="saved-decks-section">
+          <div class="saved-decks-head">
+            <strong>الأجندات الموجودة حالياً على الموقع</strong>
+            <button id="btn-refresh-decks-list" type="button" class="icon-act-btn">تحديث القائمة ↻</button>
+          </div>
+          <div id="decks-list-mount" class="decks-list-mount"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة اختيار أو رفع صورة لأي مساحة بلاس هولدر -->
+  <div id="img-picker-modal" class="img-picker-modal" hidden>
+    <div id="img-picker-backdrop" class="img-picker-backdrop"></div>
+    <div class="img-picker-dialog">
+      <div class="img-picker-head">
+        <div>
+          <strong id="img-picker-title">تعبئة مساحة الصورة</strong>
+          <span class="img-picker-sub">اختر صورة جاهزة، أو ارفع أي صورة من جهازك، أو اتركها مساحة بلاس هولدر نظيفة</span>
+        </div>
+        <button id="btn-close-img-picker" type="button" class="icon-act-btn">إغلاق ✕</button>
+      </div>
+
+      <div class="img-picker-actions-bar">
+        <label class="btn-upload-img">
+          <span>↑ رفع صورة من جهازي</span>
+          <input id="inp-upload-img-file" type="file" accept="image/*" hidden />
+        </label>
+
+        <div class="img-url-inline">
+          <input id="inp-custom-img-url" type="url" class="ed-input" placeholder="أو الصق رابط أي صورة خارجية هنا..." />
+          <button id="btn-apply-img-url" type="button" class="btn-add-mini">تطبيق</button>
+        </div>
+
+        <select id="sel-img-focus" class="ed-select img-focus-select" aria-label="محور قص الصورة">
+          <option value="center center">التركيز: المنتصف</option>
+          <option value="center top">التركيز: الأعلى</option>
+          <option value="center bottom">التركيز: الأسفل</option>
+        </select>
+
+        <button id="btn-clear-img-slot" type="button" class="icon-act-btn danger">إفراغ لبلاس هولدر</button>
+      </div>
+
+      <div id="img-picker-grid" class="img-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- نافذة إعداد مسجل الاجتماع وفحص الصوت التفاعلي قبل البدء -->
+  <div id="rec-setup-modal" class="img-picker-modal" hidden>
+    <div id="rec-setup-backdrop" class="img-picker-backdrop"></div>
+    <div class="img-picker-dialog rec-setup-dialog">
+      <div class="img-picker-head">
+        <div>
+          <strong>إعداد مسجل الاجتماع وفحص الصوت</strong>
+          <span class="img-picker-sub">ضغط ذكي خفيف (~١٢ ميجا للجزء) • تقسيم وحفظ تلقائي كل ٤٠ دقيقة ليناسب سقف رموز التفريغ الصوتي</span>
+        </div>
+        <button id="btn-close-rec-setup" type="button" class="icon-act-btn">إغلاق ✕</button>
+      </div>
+
+      <div class="rec-setup-body">
+        <!-- صندوق تشخيص الأخطاء وخطوات الحل الواضحة -->
+        <div id="rec-setup-diag" class="setup-diag-box" hidden></div>
+
+        <!-- الخطوة ١: اختيار وضع التسجيل -->
+        <div class="setup-step-box">
+          <div class="setup-step-head">
+            <span class="setup-step-num">١</span>
+            <strong>اختر طريقة التقاط الصوت لهذا الاجتماع</strong>
+          </div>
+
+          <div class="setup-mode-grid">
+            <button id="setup-mode-native" type="button" class="setup-mode-card" hidden>
+              <div class="smc-top">
+                <strong>التسجيل الشامل المؤمّن (سيجنال والحضور + الميكروفون)</strong>
+                <span class="smc-tag accent">تلقائي بلا مشاركة شاشة</span>
+              </div>
+              <p>يلتقط صوت سيجنال وأي برنامج اجتماع مباشرةً من كارت الصوت في جهازك مع صوتك وتمويهه تلقائياً، ويعمل على كل المتصفحات.</p>
+            </button>
+
+            <button id="setup-mode-mic" type="button" class="setup-mode-card selected">
+              <div class="smc-top">
+                <strong>الميكروفون المباشر</strong>
+                <span class="smc-tag">الأبسط والأسرع</span>
+              </div>
+              <p>يسجل صوتك مباشرة من الميكروفون المختار مع فهرسة الشرائح. يعمل فوراً على الحاسوب والآيفون والاجتماعات الحضورية.</p>
+            </button>
+
+            <button id="setup-mode-full" type="button" class="setup-mode-card">
+              <div class="smc-top">
+                <strong>الاجتماع الأونلاين الكامل (صوتي + الحضور)</strong>
+                <span class="smc-tag accent">للحاسوب</span>
+              </div>
+              <p>يدمج صوت الميكروفون الخاص بك مع صوت المتحدثين في تبويب الاجتماع عبر المتصفح في ملف واحد.</p>
+            </button>
+
+            <button id="setup-mode-remote" type="button" class="setup-mode-card" hidden>
+              <div class="smc-top">
+                <strong>التسجيل عبر الحاسوب المفتوح عن بُعد</strong>
+                <span class="smc-tag accent">تحكم من الهاتف</span>
+              </div>
+              <p>يرسل إشارة بدء التسجيل إلى حاسوبك المفتوح على نفس الأجندة لتتحكم به وتضع العلامات المهمة من الآيفون.</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- الخطوة ٢ (وضع الجسر المحلي الشامل: سيجنال/الجهاز + الميكروفون مباشرة بدون مشاركة شاشة) -->
+        <div id="setup-step-native-box" class="setup-step-box" hidden>
+          <div class="setup-step-head">
+            <span class="setup-step-num">٢</span>
+            <strong>التقاط صوت سيجنال والاجتماع مع الميكروفون مباشرةً من الجهاز</strong>
+            <span id="setup-native-badge" class="setup-status-pill ok">✓ متصل بالجسر المحلي</span>
+          </div>
+
+          <div class="native-devices-grid">
+            <div class="ed-field" style="margin:0;">
+              <label class="ed-label" for="rec-setup-native-speaker">مخرج صوت الاجتماع (الذي تسمع منه سيجنال)</label>
+              <select id="rec-setup-native-speaker" class="ed-select"></select>
+            </div>
+            <div class="ed-field" style="margin:0;">
+              <label class="ed-label" for="rec-setup-native-mic">الميكروفون المستخدم لصوتك</label>
+              <select id="rec-setup-native-mic" class="ed-select"></select>
+            </div>
+          </div>
+
+          <label class="setup-auto-switch native-cloak-opt">
+            <input id="chk-native-cloak" type="checkbox" />
+            <span>تمويه نبرة جميع المتحدثين لحماية الهوية (أثبت عند إيقافه وضوحاً أعلى في التفريغ العربي)</span>
+          </label>
+
+          <div class="native-dual-meters">
+            <div class="setup-meter-card">
+              <div class="native-meter-head">
+                <strong>١. صوت الحاضرين في سيجنال أو أي برنامج اجتماع</strong>
+                <span id="native-sys-hint" class="setup-meter-feedback">بانتظار صدور أي صوت من الاجتماع...</span>
+              </div>
+              <div class="setup-meter-bars" id="native-sys-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+
+            <div class="setup-meter-card">
+              <div class="native-meter-head">
+                <strong>٢. صوتك في الميكروفون</strong>
+                <span id="native-mic-hint" class="setup-meter-feedback">تحدث الآن للتأكد من تحرك المؤشر الأخضر...</span>
+              </div>
+              <div class="setup-meter-bars" id="native-mic-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- الخطوة ٢: فحص صلاحية الميكروفون واختيار الجهاز ومؤشر الصوت الحي -->
+        <div id="setup-step-mic-box" class="setup-step-box">
+          <div class="setup-step-head">
+            <span class="setup-step-num">٢</span>
+            <strong>تفعيل الميكروفون واختبار وصول الصوت</strong>
+            <span id="setup-mic-badge" class="setup-status-pill warn">بانتظار التفعيل</span>
+          </div>
+
+          <div class="setup-mic-actions">
+            <button id="btn-setup-test-mic" type="button" class="btn-create-deck-go">١. تفعيل الميكروفون واختبار الصوت الآن</button>
+          </div>
+
+          <div id="setup-mic-ready-area" class="setup-mic-ready-area" hidden>
+            <div class="ed-field" style="margin:0;">
+              <label class="ed-label" for="rec-setup-mic-select">جهاز الميكروفون المستخدم</label>
+              <select id="rec-setup-mic-select" class="ed-select"></select>
+            </div>
+
+            <div class="setup-meter-card">
+              <div class="setup-meter-bars" id="setup-meter-bars" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span>
+              </div>
+              <div id="setup-meter-feedback" class="setup-meter-feedback">تحدث الآن بصوتك الطبيعي للتأكد من تحرك المؤشر الأخضر...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- الخطوة ٣ (تظهر فقط في وضع الاجتماع الأونلاين الكامل على الحاسوب) -->
+        <div id="setup-step-sys-box" class="setup-step-box" hidden>
+          <div class="setup-step-head">
+            <span class="setup-step-num">٣</span>
+            <strong>ربط صوت المتحدثين من تبويب الاجتماع</strong>
+            <span id="setup-sys-badge" class="setup-status-pill warn">خطوة مطلوبة لصوت الحضور</span>
+          </div>
+
+          <div class="setup-visual-guide">
+            <div class="svg-step"><strong>أولاً:</strong> اضغط الزر بالأسفل فستظهر نافذة مشاركة المتصفح.</div>
+            <div class="svg-step"><strong>ثانياً:</strong> اختر <em>«تبويب المتصفح»</em> المفتوح فيه الاجتماع أو <em>«الشاشة الكاملة»</em> (تجنب اختيار نافذة منفردة لأن المتصفح لا ينقل صوتها).</div>
+            <div class="svg-step"><strong>ثالثاً:</strong> فعّل مفتاح <em>«مشاركة صوت التبويب / مشاركة صوت النظام»</em> في أسفل النافذة ثم اضغط مشاركة.</div>
+          </div>
+
+          <div class="setup-mic-actions">
+            <button id="btn-setup-link-sys" type="button" class="btn-add-mini">٢. اختيار تبويب الاجتماع وتفعيل مشاركة الصوت</button>
+          </div>
+        </div>
+
+        <!-- شرح وضع التشغيل عن بُعد من الآيفون -->
+        <div id="setup-step-remote-box" class="setup-step-box" hidden>
+          <div class="setup-visual-guide">
+            <div class="svg-step">تأكد أن صفحة نفس الأجندة مفتوحة الآن على متصفح حاسوبك وأن الميكروفون مسموح هناك، ثم اضغط زر البدء بالأسفل ليبدأ الحاسوب بالتسجيل فوراً وتتحكم به من هاتفك.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rec-setup-foot">
+        <label class="setup-auto-switch">
+          <input id="chk-setup-go-presenter" type="checkbox" checked />
+          <span>الانتقال تلقائياً إلى «لوحة الملقي» لعرض الملاحظات والفهرسة فور بدء التسجيل</span>
+        </label>
+        <button id="btn-setup-start-now" type="button" class="btn-rec-go-big">● السماح بالميكروفون وبدء التسجيل الآن</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة أرشيف تسجيلات الاجتماعات والمشغل التفاعلي المقسم بالشرائح -->
+  <div id="recordings-vault-modal" class="img-picker-modal" hidden>
+    <div id="vault-modal-backdrop" class="img-picker-backdrop"></div>
+    <div class="img-picker-dialog vault-dialog">
+      <div class="img-picker-head">
+        <div>
+          <strong>أرشيف تسجيلات الاجتماعات والفهرس الزمني للشرائح</strong>
+          <span class="img-picker-sub">محفوظة محلياً بأمان على جهازك — اضغط على أي شريحة أو علامة ★ للقفز مباشرة إلى لحظة نقاشها في الصوت</span>
+        </div>
+        <div style="display:flex;gap:7px;align-items:center;">
+          <button id="btn-vault-new-rec" type="button" class="btn-add-mini">+ تسجيل جديد</button>
+          <button id="btn-close-vault-modal" type="button" class="icon-act-btn">إغلاق ✕</button>
+        </div>
+      </div>
+
+      <div class="vault-layout">
+        <aside id="vault-sessions-list" class="vault-sidebar"></aside>
+        <section id="vault-detail-mount" class="vault-detail"></section>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-msg" class="toast-msg" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="js/brand-art.js?v=20261127h"></script>
+  <script src="js/default-deck.js?v=20261127h"></script>
+  <script src="js/cloud-sync.js?v=20261127h"></script>
+  <script src="js/meeting-recorder.js?v=20261127h"></script>
+  <script src="js/app.js?v=20261127h"></script>
+</body>
+</html>
+
+
+
+
